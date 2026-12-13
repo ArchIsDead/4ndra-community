@@ -127,7 +127,7 @@ function KeySystem:Init(Settings)
 	local ok = pcall(function() Gui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
 	if not ok or not Gui.Parent then Gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
-	local Main = New("Frame", { Size = UDim2.fromOffset(420, 300), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
+	local Main = New("Frame", { Size = UDim2.fromOffset(420, 230), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
 	Stroke(Main, Color3.fromRGB(60, 60, 78))
 	local MainScale = New("UIScale", {}, Main)
 	for I = 1, 10 do
@@ -147,9 +147,7 @@ function KeySystem:Init(Settings)
 
 	local MarkRow = New("Frame", { Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1 }, Header)
 	New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, MarkRow)
-	local Square = New("Frame", { Size = UDim2.fromOffset(10, 10), BackgroundColor3 = WHITE, BorderSizePixel = 0, LayoutOrder = 1 }, MarkRow)
-	Grad(Square, Theme.AccentLight, Theme.AccentDark)
-	Label(MarkRow, Title .. " | " .. Subtitle, { Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, Font = Theme.Bold, LayoutOrder = 2 })
+	Label(MarkRow, Title .. " | " .. Subtitle, { Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, Font = Theme.Bold, LayoutOrder = 1 })
 	Glow(Header, UDim2.new(0, 0, 1, -1), 1)
 
 	local CloseBtn
