@@ -59,17 +59,27 @@ local function IsMove(Input)
 	return Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch
 end
 
-local function StyledButton(Button)
-	Grad(Button, Color3.fromRGB(42, 42, 55), Color3.fromRGB(24, 24, 32))
-	local S = Stroke(Button)
+local function MakeButton(Parent, Text, Size, LayoutOrder, Accent, Bold)
+	local Container = New("Frame", { Size = Size, BackgroundColor3 = WHITE, BorderSizePixel = 0, LayoutOrder = LayoutOrder or 1 }, Parent)
+	if Accent then
+		Grad(Container, Theme.AccentLight, Theme.AccentDark)
+	else
+		Grad(Container, Color3.fromRGB(42, 42, 55), Color3.fromRGB(24, 24, 32))
+	end
+	local RestColor = Accent and Theme.AccentDark or Theme.Border
+	local S = Stroke(Container, RestColor)
+	local Button = New("TextButton", {
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Text = Text,
+		Font = Bold and Theme.Bold or Theme.Font,
+		TextSize = 14,
+		TextColor3 = Theme.Text,
+		AutoButtonColor = false,
+	}, Container)
 	Button.MouseEnter:Connect(function() S.Color = Theme.Accent end)
-	Button.MouseLeave:Connect(function() S.Color = Theme.Border end)
-	return S
-end
-
-local function AccentButton(Button)
-	Grad(Button, Theme.AccentLight, Theme.AccentDark)
-	return Stroke(Button, Theme.AccentDark)
+	Button.MouseLeave:Connect(function() S.Color = RestColor end)
+	return Container, Button, S
 end
 
 local KeySystem = { Theme = Theme }
@@ -187,19 +197,26 @@ function KeySystem:Init(Settings)
 	local Row = New("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = 4 }, Body)
 	New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, Row)
 
-	local SubmitWidth = Link and UDim2.new(1, -108, 1, 0) or UDim2.new(1, 0, 1, 0)
-	local Submit = New("TextButton", { Size = SubmitWidth, BackgroundColor3 = WHITE, Text = "Submit", Font = Theme.Bold, TextSize = 14, TextColor3 = Theme.Text, AutoButtonColor = false, LayoutOrder = 2 }, Row)
-	AccentButton(Submit)
-
-	if Link then
-		local GetKey = New("TextButton", { Size = UDim2.fromOffset(100, 36), BackgroundColor3 = WHITE, Text = "Get Key", Font = Theme.Font, TextSize = 13, TextColor3 = Theme.Text, AutoButtonColor = false, LayoutOrder = 1 }, Row)
-		StyledButton(GetKey)
-		GetKey.MouseButton1Click:Connect(function()
-			local copied = pcall(function() setclipboard(Link) end)
-			Status.Text = copied and "Link copied to clipboard" or "Copy this link: " .. Link
+	local _, GetKeyBtn = MakeButton(Row, "Get Key", UDim2.fromOffset(100, 36), 1, false, false)
+	GetKeyBtn.TextSize = 13
+	GetKeyBtn.MouseButton1Click:Connect(function()
+		if not Link then
+			Status.Text = "No key link set"
 			Status.TextColor3 = Theme.Dim
-		end)
-	end
+			return
+		end
+		local Copied = type(setclipboard) == "function" and pcall(setclipboard, Link)
+		if Copied then
+			Status.Text = "Link copied to clipboard"
+			Status.TextColor3 = Theme.Dim
+		else
+			Input.Text = Link
+			Status.Text = "Clipboard not supported, link placed in the box above"
+			Status.TextColor3 = Theme.Dim
+		end
+	end)
+
+	local _, Submit = MakeButton(Row, "Submit", UDim2.new(1, -108, 1, 0), 2, true, true)
 
 	local Dragging, Start, Origin = false, nil, nil
 	Header.InputBegan:Connect(function(Input2)
