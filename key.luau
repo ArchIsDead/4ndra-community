@@ -82,6 +82,34 @@ local function MakeButton(Parent, Text, Size, LayoutOrder, Accent, Bold)
 	return Container, Button, S
 end
 
+local NotifyGui, NotifyHolder
+
+local function EnsureNotifyGui()
+	if NotifyGui and NotifyGui.Parent then return end
+	NotifyGui = New("ScreenGui", { Name = "KeySystemNotify", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 1001 })
+	local ok = pcall(function() NotifyGui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
+	if not ok or not NotifyGui.Parent then NotifyGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui") end
+	NotifyHolder = New("Frame", { Size = UDim2.fromOffset(260, 0), AutomaticSize = Enum.AutomaticSize.Y, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), BackgroundTransparency = 1 }, NotifyGui)
+	New("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, NotifyHolder)
+end
+
+local function Notify(Title, Message, Kind)
+	EnsureNotifyGui()
+	local AccentColor = Kind == "error" and Theme.Red or (Kind == "success" and Theme.Green or Theme.Accent)
+	local Card = New("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = WHITE }, NotifyHolder)
+	Grad(Card, Color3.fromRGB(26, 26, 35), Color3.fromRGB(15, 15, 21))
+	Stroke(Card)
+	New("Frame", { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = AccentColor, BorderSizePixel = 0 }, Card)
+	local Content = New("Frame", { Size = UDim2.new(1, -16, 0, 0), Position = UDim2.fromOffset(13, 8), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, Card)
+	New("UIListLayout", { Padding = UDim.new(0, 2), SortOrder = Enum.SortOrder.LayoutOrder }, Content)
+	Label(Content, Title, { Size = UDim2.new(1, 0, 0, 16), Font = Theme.Bold, TextSize = 13, TextColor3 = AccentColor, LayoutOrder = 1 })
+	Label(Content, Message, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = 12, TextColor3 = Theme.Dim, TextWrapped = true, LayoutOrder = 2 })
+	New("Frame", { Size = UDim2.fromOffset(1, 8), BackgroundTransparency = 1, LayoutOrder = 3 }, Content)
+	task.delay(4, function()
+		if Card and Card.Parent then Card:Destroy() end
+	end)
+end
+
 local KeySystem = { Theme = Theme }
 KeySystem.__index = KeySystem
 
@@ -137,7 +165,7 @@ function KeySystem:Init(Settings)
 	local ok = pcall(function() Gui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
 	if not ok or not Gui.Parent then Gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
-	local Main = New("Frame", { Size = UDim2.fromOffset(420, 230), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
+	local Main = New("Frame", { Size = UDim2.fromOffset(420, 204), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
 	Stroke(Main, Color3.fromRGB(60, 60, 78))
 	local MainScale = New("UIScale", {}, Main)
 	for I = 1, 10 do
@@ -162,8 +190,11 @@ function KeySystem:Init(Settings)
 
 	local CloseBtn
 	if AllowCancel then
-		CloseBtn = New("TextButton", { Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), BackgroundColor3 = WHITE, Text = "x", Font = Theme.Bold, TextSize = 14, TextColor3 = Theme.Dim, AutoButtonColor = false }, Header)
-		StyledButton(CloseBtn)
+		local CloseContainer
+		CloseContainer, CloseBtn = MakeButton(Header, "x", UDim2.fromOffset(20, 20), 1, false, false)
+		CloseContainer.AnchorPoint = Vector2.new(1, 0.5)
+		CloseContainer.Position = UDim2.new(1, -12, 0.5, 0)
+		CloseBtn.TextSize = 13
 	end
 
 	local Body = New("Frame", { Size = UDim2.new(1, -28, 1, -56), Position = UDim2.fromOffset(14, 50), BackgroundTransparency = 1 }, Inner)
@@ -192,27 +223,22 @@ function KeySystem:Init(Settings)
 	Input.Focused:Connect(function() InputStroke.Color = Theme.Accent end)
 	Input.FocusLost:Connect(function() InputStroke.Color = Theme.Border end)
 
-	local Status = Label(Body, "", { Size = UDim2.new(1, 0, 0, 16), TextSize = 13, TextColor3 = Theme.Dim, LayoutOrder = 3 })
-
-	local Row = New("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = 4 }, Body)
+	local Row = New("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundTransparency = 1, LayoutOrder = 3 }, Body)
 	New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, Row)
 
 	local _, GetKeyBtn = MakeButton(Row, "Get Key", UDim2.fromOffset(100, 36), 1, false, false)
 	GetKeyBtn.TextSize = 13
 	GetKeyBtn.MouseButton1Click:Connect(function()
 		if not Link then
-			Status.Text = "No key link set"
-			Status.TextColor3 = Theme.Dim
+			Notify(Title, "No key link set", "info")
 			return
 		end
 		local Copied = type(setclipboard) == "function" and pcall(setclipboard, Link)
 		if Copied then
-			Status.Text = "Link copied to clipboard"
-			Status.TextColor3 = Theme.Dim
+			Notify(Title, "Link copied to clipboard", "info")
 		else
 			Input.Text = Link
-			Status.Text = "Clipboard not supported, link placed in the box above"
-			Status.TextColor3 = Theme.Dim
+			Notify(Title, "Clipboard not supported, link placed in the box above", "info")
 		end
 	end)
 
@@ -259,8 +285,6 @@ function KeySystem:Init(Settings)
 		Checking = true
 		if not FromSave then
 			Submit.Text = "Checking..."
-			Status.Text = "Checking key..."
-			Status.TextColor3 = Theme.Dim
 		end
 		task.spawn(function()
 			local ok2, valid, message = pcall(CheckFn, KeyValue)
@@ -268,17 +292,17 @@ function KeySystem:Init(Settings)
 			if not FromSave then Submit.Text = "Submit" end
 			if ok2 and valid then
 				if not FromSave then
-					Status.Text = message or "Key accepted"
-					Status.TextColor3 = Theme.Green
+					Notify(Title, message or "Key accepted", "success")
 					task.wait(0.25)
+				else
+					Notify(Title, "Welcome back", "success")
 				end
 				Finish(KeyValue)
 			else
 				if FromSave then
 					DeleteSavedKey(Folder, FileName)
 				else
-					Status.Text = (not ok2 and tostring(valid)) or message or "Invalid key"
-					Status.TextColor3 = Theme.Red
+					Notify(Title, (not ok2 and tostring(valid)) or message or "Invalid key", "error")
 				end
 			end
 		end)
@@ -287,8 +311,7 @@ function KeySystem:Init(Settings)
 	Submit.MouseButton1Click:Connect(function()
 		local Text = Input.Text
 		if not Text or Text == "" then
-			Status.Text = "Enter a key first"
-			Status.TextColor3 = Theme.Red
+			Notify(Title, "Enter a key first", "error")
 			return
 		end
 		if type(CheckFn) ~= "function" then
@@ -314,7 +337,6 @@ function KeySystem:Init(Settings)
 	if SaveKey and type(CheckFn) == "function" then
 		local Saved = LoadSavedKey(Folder, FileName)
 		if Saved and Saved ~= "" then
-			Status.Text = "Checking saved key..."
 			RunCheck(Saved, true)
 		end
 	end
