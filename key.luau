@@ -16,34 +16,15 @@ local function New(Class, Props, Parent)
 	return Object
 end
 
-local function Stroke(Object, Color, Thickness)
-	return New("UIStroke", { Color = Color or Theme.Border, Thickness = Thickness or 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Object)
-end
-
-local function Grad(Object, A, B, Rot)
-	return New("UIGradient", { Color = ColorSequence.new(A, B), Rotation = Rot or 90 }, Object)
-end
-
-local function Glow(Parent, Position, Height)
-	local Line = New("Frame", { Size = UDim2.new(1, 0, 0, Height or 1), Position = Position, BackgroundColor3 = Theme.Accent, BorderSizePixel = 0 }, Parent)
-	New("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, Line)
-	return Line
-end
-
-local function Label(Parent, Text, Props)
-	local P = { BackgroundTransparency = 1, Text = Text, Font = Theme.Font, TextSize = 14, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left }
-	for K, V in pairs(Props or {}) do P[K] = V end
-	return New("TextLabel", P, Parent)
-end
-
-local function IsPress(Input) return Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch end
-local function IsMove(Input) return Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch end
-
 local function MakeButton(Parent, Text, Size, LayoutOrder, Accent, Bold)
 	local Container = New("Frame", { Size = Size, BackgroundColor3 = WHITE, BorderSizePixel = 0, LayoutOrder = LayoutOrder or 1 }, Parent)
-	if Accent then Grad(Container, Theme.AccentLight, Theme.AccentDark) else Grad(Container, Color3.fromRGB(42, 42, 55), Color3.fromRGB(24, 24, 32)) end
+	if Accent then
+		New("UIGradient", { Color = ColorSequence.new(Theme.AccentLight, Theme.AccentDark), Rotation = 90 }, Container)
+	else
+		New("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(42, 42, 55), Color3.fromRGB(24, 24, 32)), Rotation = 90 }, Container)
+	end
 	local RestColor = Accent and Theme.AccentDark or Theme.Border
-	local S = Stroke(Container, RestColor)
+	local S = New("UIStroke", { Color = RestColor, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Container)
 	local Button = New("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = Text, Font = Bold and Theme.Bold or Theme.Font, TextSize = 14, TextColor3 = Theme.Text, AutoButtonColor = false }, Container)
 	Button.MouseEnter:Connect(function() S.Color = Theme.Accent end)
 	Button.MouseLeave:Connect(function() S.Color = RestColor end)
@@ -52,36 +33,31 @@ end
 
 local NotifyGui, NotifyHolder, NotifyScale
 
-local function UpdateNotifyScale()
-	if not NotifyGui or not NotifyScale then return end
-	local V = NotifyGui.AbsoluteSize
-	NotifyScale.Scale = math.clamp(math.min(V.X / 980, V.Y / 560), 0.42, 1.25)
-end
-
-local function EnsureNotifyGui()
-	if NotifyGui and NotifyGui.Parent then return end
-	NotifyGui = New("ScreenGui", { Name = "KeySystemNotify", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 1001 })
-	local Ok = pcall(function() NotifyGui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
-	if not Ok or not NotifyGui.Parent then NotifyGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui") end
-	NotifyHolder = New("Frame", { Size = UDim2.fromOffset(250, 420), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -14), BackgroundTransparency = 1 }, NotifyGui)
-	New("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, NotifyHolder)
-	NotifyScale = New("UIScale", {}, NotifyHolder)
-	UpdateNotifyScale()
-	NotifyGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateNotifyScale)
-end
-
 local function Notify(Title, Message, Kind)
-	EnsureNotifyGui()
+	if not NotifyGui or not NotifyGui.Parent then
+		NotifyGui = New("ScreenGui", { Name = "KeySystemNotify", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 1001 })
+		local Ok = pcall(function() NotifyGui.Parent = (gethui and gethui()) or game:GetService("CoreGui") end)
+		if not Ok or not NotifyGui.Parent then NotifyGui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui") end
+		NotifyHolder = New("Frame", { Size = UDim2.fromOffset(250, 420), AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -14), BackgroundTransparency = 1 }, NotifyGui)
+		New("UIListLayout", { VerticalAlignment = Enum.VerticalAlignment.Bottom, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, NotifyHolder)
+		NotifyScale = New("UIScale", {}, NotifyHolder)
+		local function Resize()
+			local V = NotifyGui.AbsoluteSize
+			NotifyScale.Scale = math.clamp(math.min(V.X / 980, V.Y / 560), 0.42, 1.25)
+		end
+		Resize()
+		NotifyGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(Resize)
+	end
 	local AccentColor = Kind == "error" and Theme.Red or (Kind == "success" and Theme.Green or Theme.Accent)
 	local Duration = 4
 	local Slot = New("Frame", { Size = UDim2.new(1, 0, 0, 52), BackgroundTransparency = 1 }, NotifyHolder)
 	local Toast = New("Frame", { Size = UDim2.fromScale(1, 1), Position = UDim2.fromOffset(280, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, Slot)
-	Grad(Toast, Color3.fromRGB(30, 30, 41), Color3.fromRGB(16, 16, 23))
-	Stroke(Toast)
-	Grad(New("Frame", { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, Toast), Theme.AccentLight, Theme.AccentDark)
+	New("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(30, 30, 41), Color3.fromRGB(16, 16, 23)), Rotation = 90 }, Toast)
+	New("UIStroke", { Color = Theme.Border, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Toast)
+	New("UIGradient", { Color = ColorSequence.new(Theme.AccentLight, Theme.AccentDark), Rotation = 90 }, New("Frame", { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, Toast))
 	New("Frame", { Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(16, 16), BackgroundColor3 = AccentColor, BorderSizePixel = 0 }, Toast)
-	Label(Toast, Title, { Size = UDim2.new(1, -50, 0, 16), Position = UDim2.fromOffset(34, 8), Font = Theme.Bold, TextColor3 = AccentColor })
-	Label(Toast, Message, { Size = UDim2.new(1, -50, 0, 16), Position = UDim2.fromOffset(34, 26), TextSize = 13, TextColor3 = Theme.Dim, TextTruncate = Enum.TextTruncate.AtEnd })
+	New("TextLabel", { BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Text = Title, TextColor3 = AccentColor, Size = UDim2.new(1, -50, 0, 16), Position = UDim2.fromOffset(34, 8) }, Toast)
+	New("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextXAlignment = Enum.TextXAlignment.Left, Text = Message, TextSize = 13, TextColor3 = Theme.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -50, 0, 16), Position = UDim2.fromOffset(34, 26) }, Toast)
 	local Progress = New("Frame", { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = AccentColor, BorderSizePixel = 0 }, Toast)
 	TweenService:Create(Toast, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(0, 0) }):Play()
 	TweenService:Create(Progress, TweenInfo.new(Duration, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) }):Play()
@@ -97,20 +73,6 @@ end
 local KeySystem = { Theme = Theme }
 KeySystem.__index = KeySystem
 
-local function LoadSavedKey(Folder, FileName)
-	local Found
-	pcall(function() if isfile and isfile(Folder .. "/" .. FileName) then Found = readfile(Folder .. "/" .. FileName) end end)
-	return Found
-end
-
-local function SaveKeyToFile(Folder, FileName, Value)
-	pcall(function() if not isfolder(Folder) then makefolder(Folder) end writefile(Folder .. "/" .. FileName, Value) end)
-end
-
-local function DeleteSavedKey(Folder, FileName)
-	pcall(function() if isfile and isfile(Folder .. "/" .. FileName) then delfile(Folder .. "/" .. FileName) end end)
-end
-
 function KeySystem:Init(Settings)
 	Settings = type(Settings) == "table" and Settings or {}
 	local KeySettings = type(Settings.Key) == "table" and Settings.Key or {}
@@ -125,26 +87,29 @@ function KeySystem:Init(Settings)
 	if not ok or not Gui.Parent then Gui.Parent = LocalPlayer:WaitForChild("PlayerGui") end
 
 	local Main = New("Frame", { Size = UDim2.fromOffset(420, 204), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
-	Stroke(Main, Color3.fromRGB(60, 60, 78))
+	New("UIStroke", { Color = Color3.fromRGB(60, 60, 78), Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Main)
 	local MainScale = New("UIScale", {}, Main)
 	for I = 1, 10 do
 		local E = I * 3
 		New("UICorner", { CornerRadius = UDim.new(0, E) }, New("Frame", { Size = UDim2.new(1, E * 2, 1, E * 2), Position = UDim2.fromOffset(-E, -E), BackgroundColor3 = BLACK, BackgroundTransparency = 0.975, BorderSizePixel = 0, ZIndex = 0 }, Main))
 	end
-	Glow(Main, UDim2.new(0, 0, 0, 0), 2).ZIndex = 5
+	local MainGlow = New("Frame", { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 0, 0), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0, ZIndex = 5 }, Main)
+	New("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, MainGlow)
 
 	local Inner = New("Frame", { Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Theme.Bg }, Main)
-	Stroke(Inner)
-	Grad(Inner, Color3.fromRGB(17, 17, 24), Color3.fromRGB(11, 11, 16))
+	New("UIStroke", { Color = Theme.Border, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Inner)
+	New("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(17, 17, 24), Color3.fromRGB(11, 11, 16)), Rotation = 90 }, Inner)
 
 	local Header = New("Frame", { Size = UDim2.new(1, 0, 0, 42), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, Inner)
-	Grad(Header, Color3.fromRGB(28, 28, 38), Color3.fromRGB(17, 17, 24))
+	New("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(28, 28, 38), Color3.fromRGB(17, 17, 24)), Rotation = 90 }, Header)
 	New("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = Theme.Border, BorderSizePixel = 0 }, Header)
 
 	local MarkRow = New("Frame", { Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1 }, Header)
 	New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, MarkRow)
-	Label(MarkRow, Title .. " | " .. Subtitle, { Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, Font = Theme.Bold, LayoutOrder = 1 })
-	Glow(Header, UDim2.new(0, 0, 1, -1), 1)
+	New("TextLabel", { BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, Text = Title .. " | " .. Subtitle, Size = UDim2.fromOffset(0, 20), AutomaticSize = Enum.AutomaticSize.X, LayoutOrder = 1 }, MarkRow)
+
+	local HeaderGlow = New("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = Theme.Accent, BorderSizePixel = 0 }, Header)
+	New("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, HeaderGlow)
 
 	local CloseBtn
 	if AllowCancel then
@@ -156,11 +121,13 @@ function KeySystem:Init(Settings)
 	local Body = New("Frame", { Size = UDim2.new(1, -28, 1, -56), Position = UDim2.fromOffset(14, 50), BackgroundTransparency = 1 }, Inner)
 	New("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, Body)
 
-	if Note then Label(Body, Note, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextSize = 13, TextColor3 = Theme.Dim, LayoutOrder = 1 }) end
+	if Note then
+		New("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextColor3 = Theme.Dim, TextXAlignment = Enum.TextXAlignment.Left, Text = Note, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextSize = 13, LayoutOrder = 1 }, Body)
+	end
 
 	local InputHolder = New("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = WHITE, LayoutOrder = 2 }, Body)
-	Grad(InputHolder, Color3.fromRGB(28, 28, 38), Color3.fromRGB(16, 16, 22))
-	local InputStroke = Stroke(InputHolder)
+	New("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(28, 28, 38), Color3.fromRGB(16, 16, 22)), Rotation = 90 }, InputHolder)
+	local InputStroke = New("UIStroke", { Color = Theme.Border, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, InputHolder)
 	local Input = New("TextBox", { Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = "", PlaceholderText = Placeholder, PlaceholderColor3 = Theme.Dim, Font = Theme.Font, TextSize = 14, TextColor3 = Theme.Text, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false }, InputHolder)
 	Input.Focused:Connect(function() InputStroke.Color = Theme.Accent end)
 	Input.FocusLost:Connect(function() InputStroke.Color = Theme.Border end)
@@ -184,14 +151,20 @@ function KeySystem:Init(Settings)
 	local _, Submit = MakeButton(Row, "Submit", UDim2.new(1, -108, 1, 0), 2, true, true)
 
 	local Dragging, Start, Origin = false, nil, nil
-	Header.InputBegan:Connect(function(Input2) if IsPress(Input2) then Dragging, Start, Origin = true, Input2.Position, Main.Position end end)
+	Header.InputBegan:Connect(function(Input2)
+		if Input2.UserInputType == Enum.UserInputType.MouseButton1 or Input2.UserInputType == Enum.UserInputType.Touch then
+			Dragging, Start, Origin = true, Input2.Position, Main.Position
+		end
+	end)
 	UIS.InputChanged:Connect(function(Input2)
-		if Dragging and IsMove(Input2) then
+		if Dragging and (Input2.UserInputType == Enum.UserInputType.MouseMovement or Input2.UserInputType == Enum.UserInputType.Touch) then
 			local D = Input2.Position - Start
 			Main.Position = UDim2.new(Origin.X.Scale, Origin.X.Offset + D.X, Origin.Y.Scale, Origin.Y.Offset + D.Y)
 		end
 	end)
-	UIS.InputEnded:Connect(function(Input2) if IsPress(Input2) then Dragging = false end end)
+	UIS.InputEnded:Connect(function(Input2)
+		if Input2.UserInputType == Enum.UserInputType.MouseButton1 or Input2.UserInputType == Enum.UserInputType.Touch then Dragging = false end
+	end)
 
 	local function UpdateScale()
 		local V = Gui.AbsoluteSize
@@ -204,7 +177,12 @@ function KeySystem:Init(Settings)
 
 	local function Finish(KeyValue)
 		Finished, Result, ResultKey = true, true, KeyValue
-		if SaveKey then SaveKeyToFile(Folder, FileName, KeyValue) end
+		if SaveKey then
+			pcall(function()
+				if not isfolder(Folder) then makefolder(Folder) end
+				writefile(Folder .. "/" .. FileName, KeyValue)
+			end)
+		end
 		Gui:Destroy()
 		if type(Loaded) == "function" then task.spawn(Loaded, KeyValue) end
 	end
@@ -227,7 +205,9 @@ function KeySystem:Init(Settings)
 				end
 				Finish(KeyValue)
 			elseif FromSave then
-				DeleteSavedKey(Folder, FileName)
+				pcall(function()
+					if isfile and isfile(Folder .. "/" .. FileName) then delfile(Folder .. "/" .. FileName) end
+				end)
 			else
 				Notify(Title, (not ok2 and tostring(valid)) or message or "Invalid key", "error")
 			end
@@ -252,7 +232,10 @@ function KeySystem:Init(Settings)
 	end
 
 	if SaveKey and type(CheckFn) == "function" then
-		local Saved = LoadSavedKey(Folder, FileName)
+		local Saved
+		pcall(function()
+			if isfile and isfile(Folder .. "/" .. FileName) then Saved = readfile(Folder .. "/" .. FileName) end
+		end)
 		if Saved and Saved ~= "" then RunCheck(Saved, true) end
 	end
 
