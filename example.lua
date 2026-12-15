@@ -1,4 +1,4 @@
-local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/<you>/<repo>/main/Sfix.lua"))()
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/ArchIsDead/4ndra-community/refs/heads/main/Sfix.lua"))()
 
 local Window = Library:window({ name = "Sfix", suffix = "v1.0.0" })
 
