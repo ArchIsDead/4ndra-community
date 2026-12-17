@@ -2,6 +2,35 @@ local Players, UIS, RunService, TweenService = game:GetService("Players"), game:
 local LocalPlayer = Players.LocalPlayer
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 
+local Lucide
+pcall(function() Lucide = loadstring(game:HttpGet("https://raw.githubusercontent.com/SiriusSoftwareLtd/Rayfield/main/icons.lua"))() end)
+
+local function ApplyIcon(Object, Icon)
+	Object.Image = "rbxassetid://0"
+	if not Icon then return end
+	if type(Lucide) == "function" then
+		local Ok, Data = pcall(Lucide, string.lower(Icon))
+		if Ok and type(Data) == "table" then
+			local Id, Size, Offset = Data.id or Data[1], Data.imageRectSize or Data[2], Data.imageRectOffset or Data[3]
+			if Id then
+				Object.Image = "rbxassetid://" .. tostring(Id)
+				if Offset then Object.ImageRectOffset = Vector2.new(Offset[1] or Offset.X or 0, Offset[2] or Offset.Y or 0) end
+				if Size then Object.ImageRectSize = Vector2.new(Size[1] or Size.X or 0, Size[2] or Size.Y or 0) end
+			end
+		end
+	elseif type(Lucide) == "table" then
+		for _, Set in ipairs({ Lucide["48px"], Lucide["256px"], Lucide }) do
+			local Data = type(Set) == "table" and Set[string.lower(Icon)]
+			if type(Data) == "table" and Data[1] then
+				Object.Image = "rbxassetid://" .. tostring(Data[1])
+				if Data[3] then Object.ImageRectOffset = Vector2.new(Data[3][1] or 0, Data[3][2] or 0) end
+				if Data[2] then Object.ImageRectSize = Vector2.new(Data[2][1] or 0, Data[2][2] or 0) end
+				break
+			end
+		end
+	end
+end
+
 local Theme = {
 	Bg = Color3.fromRGB(13, 13, 19), Panel = Color3.fromRGB(19, 19, 26), Field = Color3.fromRGB(25, 25, 33),
 	Border = Color3.fromRGB(44, 44, 58), Accent = Color3.fromRGB(66, 133, 255), AccentLight = Color3.fromRGB(105, 165, 255),
@@ -55,9 +84,10 @@ local function Notify(Title, Message, Kind)
 	New("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(30, 30, 41), Color3.fromRGB(16, 16, 23)), Rotation = 90 }, Toast)
 	New("UIStroke", { Color = Theme.Border, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Toast)
 	New("UIGradient", { Color = ColorSequence.new(Theme.AccentLight, Theme.AccentDark), Rotation = 90 }, New("Frame", { Size = UDim2.new(0, 3, 1, 0), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, Toast))
-	New("Frame", { Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(16, 16), BackgroundColor3 = AccentColor, BorderSizePixel = 0 }, Toast)
-	New("TextLabel", { BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Text = Title, TextColor3 = AccentColor, Size = UDim2.new(1, -50, 0, 16), Position = UDim2.fromOffset(34, 8) }, Toast)
-	New("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextXAlignment = Enum.TextXAlignment.Left, Text = Message, TextSize = 13, TextColor3 = Theme.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -50, 0, 16), Position = UDim2.fromOffset(34, 26) }, Toast)
+	local IconLabel = New("ImageLabel", { Size = UDim2.fromOffset(20, 20), Position = UDim2.fromOffset(14, 12), BackgroundTransparency = 1, ImageColor3 = AccentColor }, Toast)
+	ApplyIcon(IconLabel, Kind == "error" and "x" or (Kind == "success" and "check" or "bell"))
+	New("TextLabel", { BackgroundTransparency = 1, Font = Theme.Bold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, Text = Title, TextColor3 = AccentColor, Size = UDim2.new(1, -58, 0, 16), Position = UDim2.fromOffset(42, 8) }, Toast)
+	New("TextLabel", { BackgroundTransparency = 1, Font = Theme.Font, TextXAlignment = Enum.TextXAlignment.Left, Text = Message, TextSize = 13, TextColor3 = Theme.Dim, TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -58, 0, 16), Position = UDim2.fromOffset(42, 26) }, Toast)
 	local Progress = New("Frame", { Size = UDim2.new(1, 0, 0, 2), Position = UDim2.new(0, 0, 1, -2), BackgroundColor3 = AccentColor, BorderSizePixel = 0 }, Toast)
 	TweenService:Create(Toast, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(0, 0) }):Play()
 	TweenService:Create(Progress, TweenInfo.new(Duration, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 2) }):Play()
