@@ -2,8 +2,8 @@ local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
-local Stats = game:GetService("Stats")
 local TweenService = game:GetService("TweenService")
+local TextService = game:GetService("TextService")
 local Workspace = game:GetService("Workspace")
 
 local LocalPlayer = Players.LocalPlayer
@@ -831,7 +831,7 @@ end
 function Section:label(O)
 	O = type(O) == "table" and O or { name = tostring(O) }
 	local Holder = Wrap(self)
-	local Title = Label(Holder, O.name or "", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 13, TextColor3 = O.info and Theme.Text or Theme.Dim, LayoutOrder = 1 })
+	local Title = Label(Holder, O.name or "", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, TextSize = 13, TextColor3 = O.bright and Theme.Text or Theme.Dim, LayoutOrder = 1 })
 	Decorate(Holder, O)
 	local Obj = {}
 	function Obj:set(Text) Title.Text = tostring(Text) end
@@ -1912,10 +1912,7 @@ function Window:set_visible(V)
 	if not V and Library.popup then Library.popup.Visible = false end
 end
 
-function Window:set_watermark(V)
-	self.Mark.Visible = V
-	self.Info.Visible = V
-end
+function Window:set_watermark(V) end
 
 function Window:set_scale(V)
 	Library.scale_mult = V
@@ -1934,32 +1931,10 @@ function Library:window(O)
 	if type(Folder) == "string" and Folder ~= "" then ConfigManager:SetFolder(Folder) end
 
 	local Title = O.name or "Sfix"
-	local Suffix = O.suffix or "tech"
 
-	if O.loading_screen ~= false then
-		local Splash = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Bg, ZIndex = 2000 }, Gui)
-		Label(Splash, Title, { Size = UDim2.fromOffset(300, 20), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 8), TextXAlignment = Enum.TextXAlignment.Center, Font = Theme.Bold, TextSize = 16, ZIndex = 2001 })
-		local Ring = New("Frame", { Size = UDim2.fromOffset(28, 28), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -24), BackgroundTransparency = 1, ZIndex = 2001 }, Splash)
-		New("UICorner", { CornerRadius = UDim.new(1, 0) }, Ring)
-		local RingStroke = New("UIStroke", { Color = Theme.Accent, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Ring)
-		local RingGrad = New("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.85, 0.9), NumberSequenceKeypoint.new(1, 1) }) }, RingStroke)
-		OnAccent(function() RingStroke.Color = Theme.Accent end)
-		local SpinConn
-		SpinConn = RunService.RenderStepped:Connect(function(Dt)
-			RingGrad.Rotation = (RingGrad.Rotation + Dt * 300) % 360
-		end)
-		task.wait(type(O.loading_time) == "number" and O.loading_time or 0.5)
-		SpinConn:Disconnect()
-		local FadeOut = TweenService:Create(Splash, TweenInfo.new(0.25), { BackgroundTransparency = 1 })
-		FadeOut:Play()
-		FadeOut.Completed:Wait()
-		Splash:Destroy()
-	end
-
-	if type(O.key) == "table" then
+	if type(O.key) == "table" and O.key.enabled ~= false then
 		local Success = self:key_system({
 			title = O.key.title or Title,
-			subtitle = O.key.subtitle or "key system",
 			note = O.key.note,
 			key = O.key,
 			allow_cancel = O.key.allow_cancel,
@@ -1968,25 +1943,6 @@ function Library:window(O)
 	end
 
 	local W = setmetatable({ Tabs = {}, Order = 0, GameName = O.gameInfo or O.game_info or "Sfix" }, Window)
-
-	local Mark = New("Frame", { Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Theme.Bg }, Gui)
-	Stroke(Mark)
-	AddScale(Mark)
-	local MarkRow = New("Frame", { Size = UDim2.new(0, 0, 1, 0), AutomaticSize = Enum.AutomaticSize.X, BackgroundTransparency = 1 }, Mark)
-	New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, MarkRow)
-	New("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 10) }, MarkRow)
-	local Square = New("Frame", { Size = UDim2.fromOffset(10, 10), BackgroundColor3 = WHITE, BorderSizePixel = 0, LayoutOrder = 1 }, MarkRow)
-	AccentGrad(Square)
-	Label(MarkRow, Title .. " | " .. Suffix, { Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, Font = Theme.Bold, LayoutOrder = 2 })
-	Glow(Mark, UDim2.new(0, 0, 1, -1), 1)
-	W.Mark = Mark
-
-	local Info = New("Frame", { Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), BackgroundColor3 = Theme.Bg }, Gui)
-	Stroke(Info)
-	AddScale(Info)
-	New("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, Info)
-	local InfoText = Label(Info, "FPS: 0   PING: 0ms", { Size = UDim2.fromOffset(0, 28), AutomaticSize = Enum.AutomaticSize.X, TextColor3 = Theme.Dim, TextSize = 13 })
-	W.Info = Info
 
 	local Main = New("Frame", { Size = UDim2.fromOffset(880, 500), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
 	Stroke(Main, Color3.fromRGB(60, 60, 78))
@@ -2044,17 +2000,6 @@ function Library:window(O)
 
 	Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(UpdateScale)
 
-	local Frames, Last = 0, os.clock()
-	RunService.RenderStepped:Connect(function()
-		Frames += 1
-		if os.clock() - Last >= 0.5 then
-			local Ping = 0
-			pcall(function() Ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue()) end)
-			InfoText.Text = string.format("FPS: %d   PING: %dms", math.floor(Frames / (os.clock() - Last)), Ping)
-			Frames, Last = 0, os.clock()
-		end
-	end)
-
 	Library.window_object = W
 	return W
 end
@@ -2062,7 +2007,6 @@ end
 function Library:key_system(O)
 	O = type(O) == "table" and O or {}
 	local Title = O.title or O.name or "Key System"
-	local Subtitle = O.subtitle or "verification"
 	local Note = O.note
 	local KeyO = type(O.key) == "table" and O.key or O
 	local CheckFn = KeyO.check or KeyO.Check
@@ -2076,7 +2020,22 @@ function Library:key_system(O)
 	local ShowUser = KeyO.show_user ~= false
 	local AllowCancel = O.allow_cancel
 
-	local Main = New("Frame", { Size = UDim2.fromOffset(420, ShowUser and 268 or 204), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
+	local BodyWidth = 420 - 28
+	local NoteHeight = Note and TextService:GetTextSize(Note, 13, Theme.Font, Vector2.new(BodyWidth, 10000)).Y or 0
+	local ItemCount = 2
+	local ContentHeight = 36 + 36
+	if ShowUser then
+		ItemCount = ItemCount + 1
+		ContentHeight = ContentHeight + 44
+	end
+	if Note then
+		ItemCount = ItemCount + 1
+		ContentHeight = ContentHeight + NoteHeight
+	end
+	ContentHeight = ContentHeight + (ItemCount - 1) * 10
+	local MainHeight = ContentHeight + 72
+
+	local Main = New("Frame", { Size = UDim2.fromOffset(420, MainHeight), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
 	Stroke(Main, Color3.fromRGB(60, 60, 78))
 	AddScale(Main)
 	UpdateScale()
@@ -2094,7 +2053,7 @@ function Library:key_system(O)
 	local Header = New("Frame", { Size = UDim2.new(1, 0, 0, 42), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, Inner)
 	Grad(Header, Color3.fromRGB(28, 28, 38), Color3.fromRGB(17, 17, 24))
 	New("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = Theme.Border, BorderSizePixel = 0 }, Header)
-	Label(Header, Title .. " | " .. Subtitle, { Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(14, 0), Font = Theme.Bold })
+	Label(Header, Title, { Size = UDim2.new(1, -56, 1, 0), Position = UDim2.fromOffset(14, 0), Font = Theme.Bold })
 	Glow(Header, UDim2.new(0, 0, 1, -1), 1)
 
 	local CloseBtn
@@ -2506,3 +2465,4 @@ function Library:init_config(Win)
 end
 
 return Library
+-- hi
