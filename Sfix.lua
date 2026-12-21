@@ -133,7 +133,14 @@ local function Label(Parent, Text, Props)
 	local UsesThemeFont = UsesBold or P.Font == Theme.Font
 	local Obj = New("TextLabel", P, Parent)
 	if UsesThemeFont then
-		table.insert(Library.font_hooks, function() Obj.Font = UsesBold and Theme.Bold or Theme.Font end)
+		table.insert(Library.font_hooks, function()
+			local Face = UsesBold and Theme.BoldFace or Theme.FontFace
+			if Face then
+				Obj.FontFace = Face
+			else
+				Obj.Font = UsesBold and Theme.Bold or Theme.Font
+			end
+		end)
 	end
 	return Obj
 end
@@ -222,8 +229,18 @@ function Library:update_theme(Key, Color)
 end
 
 function Library:update_font(Regular, Bold)
-	if typeof(Regular) == "EnumItem" then Theme.Font = Regular end
-	if typeof(Bold) == "EnumItem" then Theme.Bold = Bold end
+	if typeof(Regular) == "EnumItem" then
+		Theme.Font = Regular
+		Theme.FontFace = nil
+	elseif typeof(Regular) == "Font" then
+		Theme.FontFace = Regular
+	end
+	if typeof(Bold) == "EnumItem" then
+		Theme.Bold = Bold
+		Theme.BoldFace = nil
+	elseif typeof(Bold) == "Font" then
+		Theme.BoldFace = Bold
+	end
 	for _, Fn in ipairs(self.font_hooks) do pcall(Fn) end
 end
 
@@ -277,6 +294,12 @@ local function MakeColor(Win, Parent, O, Anchored)
 	end
 	local PopupStroke = Stroke(Popup, Theme.Accent)
 	OnAccent(function() PopupStroke.Color = Theme.Accent end)
+	AccentGrad(New("Frame", { Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = WHITE, BorderSizePixel = 0, ZIndex = 51 }, Popup))
+	local PopupClose = New("TextButton", { Size = UDim2.fromOffset(12, 12), Position = UDim2.fromOffset(141, 4), BackgroundTransparency = 1, Text = "x", Font = Theme.Font, TextSize = 12, TextColor3 = Theme.Dim, AutoButtonColor = false, ZIndex = 56 }, Popup)
+	PopupClose.MouseButton1Click:Connect(function()
+		Popup.Visible = false
+		if Win.PopupCatcher then Win.PopupCatcher.Visible = false end
+	end)
 	local SV = New("Frame", { Size = UDim2.fromOffset(122, 114), Position = UDim2.fromOffset(7, 7), BackgroundColor3 = Color3.fromHSV(0, 1, 1), ZIndex = 51, BorderSizePixel = 0 }, Popup)
 	local White = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, ZIndex = 52, BorderSizePixel = 0 }, SV)
 	New("UIGradient", { Transparency = NumberSequence.new(0, 1) }, White)
@@ -318,13 +341,26 @@ local function MakeColor(Win, Parent, O, Anchored)
 	end)
 	Swatch.MouseButton1Click:Connect(function()
 		if Library.popup and Library.popup ~= Popup then Library.popup.Visible = false end
-		local Scale = Win.MainScale.Scale
-		local Rel = (Swatch.AbsolutePosition - Win.Main.AbsolutePosition) / Scale
+		local ScaleX = Win.Main.AbsoluteSize.X / Win.Main.Size.X.Offset
+		local ScaleY = Win.Main.AbsoluteSize.Y / Win.Main.Size.Y.Offset
+		local Rel = Vector2.new(
+			(Swatch.AbsolutePosition.X - Win.Main.AbsolutePosition.X) / ScaleX,
+			(Swatch.AbsolutePosition.Y - Win.Main.AbsolutePosition.Y) / ScaleY
+		)
 		local MaxX = Win.Main.Size.X.Offset - 164
 		local MaxY = Win.Main.Size.Y.Offset - 132
 		Popup.Position = UDim2.fromOffset(math.clamp(Rel.X - 118, 4, MaxX), math.clamp(Rel.Y + 16, 4, MaxY))
 		Popup.Visible = not Popup.Visible
 		Library.popup = Popup
+		if not Win.PopupCatcher then
+			local Catcher = New("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 45 }, Win.Main)
+			Catcher.MouseButton1Click:Connect(function()
+				if Library.popup then Library.popup.Visible = false end
+				Catcher.Visible = false
+			end)
+			Win.PopupCatcher = Catcher
+		end
+		Win.PopupCatcher.Visible = Popup.Visible
 	end)
 	Apply(true)
 	Register(Flag, { Default.R, Default.G, Default.B }, function(C, Silent) Obj:set(C, Silent) end)
@@ -681,9 +717,8 @@ end
 function Section:image(O)
 	O = type(O) == "table" and O or {}
 	local Holder = Wrap(self)
-	local Frame = New("Frame", { Size = UDim2.new(1, 0, 0, O.height or 120), BackgroundColor3 = Color3.fromRGB(11, 11, 16), LayoutOrder = 1 }, Holder)
-	Stroke(Frame)
-	local Pic = New("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = O.scale_type or Enum.ScaleType.Fit, Image = "" }, Frame)
+	local Frame = New("Frame", { Size = UDim2.new(1, 0, 0, O.height or 120), BackgroundTransparency = 1, ClipsDescendants = true, LayoutOrder = 1 }, Holder)
+	local Pic = New("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = O.scale_type or Enum.ScaleType.Crop, Image = "" }, Frame)
 	local Status = Label(Frame, "", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Theme.Dim, TextSize = 12 })
 	local Obj = {}
 	local function Load(Source)
@@ -723,18 +758,27 @@ end
 function Section:video(O)
 	O = type(O) == "table" and O or {}
 	local Holder = Wrap(self)
-	local Frame = New("Frame", { Size = UDim2.new(1, 0, 0, O.height or 160), BackgroundColor3 = Color3.fromRGB(11, 11, 16), ClipsDescendants = true, LayoutOrder = 1 }, Holder)
-	Stroke(Frame)
+	local ShowControls = O.controls ~= false
+	local Frame = New("Frame", { Size = UDim2.new(1, 0, 0, O.height or 160), BackgroundTransparency = 1, ClipsDescendants = true, LayoutOrder = 1 }, Holder)
 	local StartVolume = type(O.volume) == "number" and O.volume or 0.5
-	local Vid = New("VideoFrame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Looped = O.loop ~= false, Volume = O.muted and 0 or StartVolume }, Frame)
+	local Vid = New("VideoFrame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLACK, Looped = O.loop ~= false, Volume = O.muted and 0 or StartVolume }, Frame)
 	local Status = Label(Frame, "", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = Theme.Dim, TextSize = 12 })
-	local Controls = New("Frame", { Size = UDim2.new(1, 0, 0, 22), Position = UDim2.new(0, 0, 1, -22), BackgroundColor3 = BLACK, BackgroundTransparency = 0.25, BorderSizePixel = 0 }, Frame)
-	local PlayBtn = New("TextButton", { Size = UDim2.fromOffset(56, 22), BackgroundTransparency = 1, Text = "Pause", Font = Theme.Font, TextSize = 12, TextColor3 = Theme.Text, AutoButtonColor = false }, Controls)
-	local MuteBtn = New("TextButton", { Size = UDim2.fromOffset(56, 22), Position = UDim2.fromOffset(56, 0), BackgroundTransparency = 1, Text = O.muted and "Unmute" or "Mute", Font = Theme.Font, TextSize = 12, TextColor3 = Theme.Dim, AutoButtonColor = false }, Controls)
+
 	local Playing = O.autoplay ~= false
 	local Obj = {}
+	local PlayBtn, MuteBtn
+
+	if ShowControls then
+		local Controls = New("Frame", { Size = UDim2.new(1, -8, 0, 24), Position = UDim2.new(0, 4, 1, -28), BackgroundTransparency = 1 }, Frame)
+		New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, Controls)
+		local _, PB = BoxButton(Controls, "Pause", UDim2.fromOffset(60, 24))
+		PlayBtn = PB
+		local _, MB = BoxButton(Controls, O.muted and "Unmute" or "Mute", UDim2.fromOffset(60, 24))
+		MuteBtn = MB
+	end
+
 	local function Paint()
-		PlayBtn.Text = Playing and "Pause" or "Play"
+		if PlayBtn then PlayBtn.Text = Playing and "Pause" or "Play" end
 		if Playing then Vid:Play() else Vid:Pause() end
 	end
 	function Obj:play() Playing = true Paint() end
@@ -767,11 +811,13 @@ function Section:video(O)
 		end)
 	end
 	function Obj:set(Source) Load(Source) end
-	PlayBtn.MouseButton1Click:Connect(function() Obj:toggle() end)
-	MuteBtn.MouseButton1Click:Connect(function()
-		Vid.Volume = Vid.Volume > 0 and 0 or StartVolume
-		MuteBtn.Text = Vid.Volume > 0 and "Mute" or "Unmute"
-	end)
+	if PlayBtn then PlayBtn.MouseButton1Click:Connect(function() Obj:toggle() end) end
+	if MuteBtn then
+		MuteBtn.MouseButton1Click:Connect(function()
+			Vid.Volume = Vid.Volume > 0 and 0 or StartVolume
+			MuteBtn.Text = Vid.Volume > 0 and "Mute" or "Unmute"
+		end)
+	end
 	Load(O.video)
 	if O.caption then
 		Label(Holder, O.caption, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextSize = 12, TextColor3 = Theme.Dim, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 2 })
@@ -783,12 +829,18 @@ end
 function Section:sound(O)
 	O = type(O) == "table" and O or {}
 	local Holder = Wrap(self)
-	local Row = New("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundColor3 = Color3.fromRGB(11, 11, 16), LayoutOrder = 1 }, Holder)
-	Stroke(Row)
-	local PlayBtn = New("TextButton", { Size = UDim2.fromOffset(28, 22), Position = UDim2.fromOffset(4, 4), BackgroundTransparency = 1, Text = "Play", Font = Theme.Font, TextSize = 12, TextColor3 = Theme.Text, AutoButtonColor = false }, Row)
-	local Status = Label(Row, O.caption or "Loading...", { Size = UDim2.new(1, -40, 1, 0), Position = UDim2.fromOffset(36, 0), TextSize = 12, TextColor3 = Theme.Dim })
-	local Sfx = New("Sound", { Looped = O.loop or false, Volume = type(O.volume) == "number" and O.volume or 0.5 }, Row)
+	local Row = New("Frame", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, LayoutOrder = 1 }, Holder)
+	local _, PlayBtn = BoxButton(Row, "Play", UDim2.fromOffset(60, 26))
+	local Status = Label(Row, O.caption or "Loading...", { Size = UDim2.new(1, -72, 1, 0), Position = UDim2.fromOffset(68, 0), TextSize = 12, TextColor3 = Theme.Dim })
+	local StartVolume = type(O.volume) == "number" and O.volume or 0.5
+	local Sfx = New("Sound", { Looped = O.loop or false, Volume = O.muted and 0 or StartVolume }, Row)
 	local Obj = {}
+	local function AfterLoad()
+		if O.autoplay then
+			Sfx:Play()
+			PlayBtn.Text = "Pause"
+		end
+	end
 	local function Load(Source)
 		if type(Source) ~= "string" or Source == "" then
 			Status.Text = "No sound set"
@@ -797,6 +849,7 @@ function Section:sound(O)
 		if string.match(Source, "^rbxassetid://") or string.match(Source, "^%d+$") then
 			Sfx.SoundId = string.match(Source, "^%d+$") and ("rbxassetid://" .. Source) or Source
 			Status.Text = O.caption or "Ready"
+			AfterLoad()
 			return
 		end
 		Status.Text = "Loading..."
@@ -806,6 +859,7 @@ function Section:sound(O)
 			if Asset then
 				Sfx.SoundId = Asset
 				Status.Text = O.caption or "Ready"
+				AfterLoad()
 			else
 				Status.Text = "Failed to load sound"
 			end
@@ -844,7 +898,8 @@ function Section:list(O)
 	local Flag = O.flag or NextFlag()
 	local Callback = O.callback
 	local Holder = Wrap(self)
-	local Frame = New("ScrollingFrame", { Size = UDim2.new(1, 0, 0, O.height or 96), BackgroundColor3 = WHITE, BorderSizePixel = 0, ScrollBarThickness = 2, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, Holder)
+	local DefaultHeight = O.height or math.clamp(#(O.options or O.items or {}) * 18 + 4, 22, 150)
+	local Frame = New("ScrollingFrame", { Size = UDim2.new(1, 0, 0, DefaultHeight), BackgroundColor3 = WHITE, BorderSizePixel = 0, ScrollBarThickness = 2, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, LayoutOrder = 1 }, Holder)
 	OnAccent(function() Frame.ScrollBarImageColor3 = Theme.Accent end)
 	Grad(Frame, Color3.fromRGB(14, 14, 20), Color3.fromRGB(26, 26, 35))
 	Stroke(Frame)
@@ -1863,15 +1918,30 @@ function Window:settings_manager(O)
 		Default = { Enum.Font.SourceSans, Enum.Font.SourceSansBold },
 		Code = { Enum.Font.Code, Enum.Font.Code },
 		Gotham = { Enum.Font.Gotham, Enum.Font.GothamBold },
+		Arial = { Enum.Font.Arial, Enum.Font.ArialBold },
 	}
 	Appearance:dropdown({
 		name = "Font",
-		items = { "Default", "Code", "Gotham" },
+		items = { "Default", "Code", "Gotham", "Arial" },
 		default = "Default",
 		flag = "settings_font",
 		callback = function(Name)
 			local Pair = FontMap[Name]
 			if Pair then Library:update_font(Pair[1], Pair[2]) end
+		end,
+	})
+
+	Appearance:textbox({
+		name = "Custom Font (family name)",
+		placeholder = "e.g. Montserrat",
+		flag = "settings_custom_font",
+		callback = function(Name)
+			if type(Name) ~= "string" or Name == "" then return end
+			local OkR, Regular = pcall(Font.fromName, Name, Enum.FontWeight.Regular)
+			local OkB, Bold = pcall(Font.fromName, Name, Enum.FontWeight.Bold)
+			if OkR and Regular then
+				Library:update_font(Regular, (OkB and Bold) or Regular)
+			end
 		end,
 	})
 
@@ -1912,7 +1982,9 @@ function Window:set_visible(V)
 	if not V and Library.popup then Library.popup.Visible = false end
 end
 
-function Window:set_watermark(V) end
+function Window:set_watermark(V)
+	self.Watermark.Visible = V
+end
 
 function Window:set_scale(V)
 	Library.scale_mult = V
@@ -1943,6 +2015,16 @@ function Library:window(O)
 	end
 
 	local W = setmetatable({ Tabs = {}, Order = 0, GameName = O.gameInfo or O.game_info or "Sfix" }, Window)
+	OnAccent(function()
+		if W.Selected and W.Selected.Img then W.Selected.Img.ImageColor3 = Theme.Accent end
+	end)
+
+	local Watermark = New("Frame", { Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Theme.Bg, Visible = O.watermark ~= false }, Gui)
+	Stroke(Watermark)
+	AddScale(Watermark)
+	New("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }, Watermark)
+	Label(Watermark, Title, { Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Font = Theme.Bold, TextSize = 13 })
+	W.Watermark = Watermark
 
 	local Main = New("Frame", { Size = UDim2.fromOffset(880, 500), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15) }, Gui)
 	Stroke(Main, Color3.fromRGB(60, 60, 78))
@@ -2214,7 +2296,7 @@ function Library:dialog(O)
 	local Backdrop = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = BLACK, BackgroundTransparency = 1, ZIndex = 1500 }, Gui)
 	TweenService:Create(Backdrop, TweenInfo.new(0.2), { BackgroundTransparency = 0.45 }):Play()
 
-	local Main = New("Frame", { Size = UDim2.fromOffset(O.width or 320, 0), AutomaticSize = Enum.AutomaticSize.Y, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15), ZIndex = 1501 }, Backdrop)
+	local Main = New("Frame", { Size = UDim2.fromOffset(O.width or 360, 0), AutomaticSize = Enum.AutomaticSize.Y, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(10, 10, 15), ZIndex = 1501 }, Backdrop)
 	Stroke(Main, Color3.fromRGB(60, 60, 78))
 	AddScale(Main)
 	UpdateScale()
@@ -2222,18 +2304,19 @@ function Library:dialog(O)
 	local Inner = New("Frame", { Size = UDim2.new(1, -8, 1, -8), Position = UDim2.fromOffset(4, 4), BackgroundColor3 = Theme.Bg, AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 1502 }, Main)
 	Stroke(Inner)
 	Grad(Inner, Color3.fromRGB(17, 17, 24), Color3.fromRGB(11, 11, 16))
-	New("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, Inner)
+	New("UIListLayout", { Padding = UDim.new(0, 12), SortOrder = Enum.SortOrder.LayoutOrder }, Inner)
 
-	local Header = New("Frame", { Size = UDim2.new(1, 0, 0, 36), BackgroundColor3 = WHITE, BorderSizePixel = 0, LayoutOrder = 1 }, Inner)
+	local Header = New("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = WHITE, BorderSizePixel = 0, LayoutOrder = 1 }, Inner)
 	Grad(Header, Color3.fromRGB(28, 28, 38), Color3.fromRGB(17, 17, 24))
-	Label(Header, Title, { Size = UDim2.new(1, -20, 1, 0), Position = UDim2.fromOffset(12, 0), Font = Theme.Bold })
+	Label(Header, Title, { Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(14, 0), Font = Theme.Bold, TextSize = 15 })
 	Glow(Header, UDim2.new(0, 0, 1, -1), 1)
 
-	local Body = New("Frame", { Size = UDim2.new(1, -24, 0, 0), Position = UDim2.fromOffset(12, 12), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2 }, Inner)
+	local Body = New("Frame", { Size = UDim2.new(1, -28, 0, 0), Position = UDim2.fromOffset(14, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = 2 }, Inner)
 	Label(Body, Text, { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextWrapped = true, TextSize = 13, TextColor3 = Theme.Dim })
 
-	local Footer = New("Frame", { Size = UDim2.new(1, -24, 0, 36), Position = UDim2.fromOffset(12, 12), BackgroundTransparency = 1, LayoutOrder = 3 }, Inner)
+	local Footer = New("Frame", { Size = UDim2.new(1, -28, 0, 32), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, LayoutOrder = 3 }, Inner)
 	New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, Footer)
+	New("Frame", { Size = UDim2.new(1, 0, 0, 2), BackgroundTransparency = 1, LayoutOrder = 4 }, Inner)
 
 	local Picked, PickedIndex = nil, nil
 	for Index, Btn in ipairs(Buttons) do
@@ -2465,4 +2548,3 @@ function Library:init_config(Win)
 end
 
 return Library
--- hi
