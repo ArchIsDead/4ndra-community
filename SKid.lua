@@ -513,7 +513,7 @@ function Window:select(Tab)
 	for _, T in ipairs(self.Tabs) do
 		local On = T == Tab
 		T.Panel.Visible = On
-		T.Img.ImageColor3 = On and Theme.Accent or Theme.Dim
+		T.Img.BackgroundColor3 = On and Theme.Accent or Theme.Dim
 		T.Text.TextColor3 = On and Theme.Text or Theme.Dim
 	end
 	self.Selected = Tab
@@ -524,10 +524,10 @@ function Window:tab(O)
 	O = type(O) == "table" and O or {}
 	local Tab = { Pages = {} }
 	local Index = #self.Tabs + 1
-	local Btn = New("TextButton", { Size = UDim2.fromOffset(0, 32), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset((Index - 1) * 84, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, self.TabBar)
-	local Img = New("Frame", { Size = UDim2.fromOffset(8, 8), Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Theme.Dim, BorderSizePixel = 0 }, Btn)
-	local Txt = Label(Btn, O.name or "Tab", { Size = UDim2.fromOffset(0, 16), Position = UDim2.fromOffset(26, 8), AutomaticSize = Enum.AutomaticSize.X, TextSize = 13, TextColor3 = Theme.Dim })
-	New("UIPadding", { PaddingRight = UDim.new(0, 16) }, Btn)
+	local Btn = New("TextButton", { Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset((Index - 1) * 68, 4), BackgroundTransparency = 1, Text = "", AutoButtonColor = false }, self.TabBar)
+	local Img = New("Frame", { Size = UDim2.fromOffset(6, 6), Position = UDim2.fromOffset(8, 9), BackgroundColor3 = Theme.Dim, BorderSizePixel = 0 }, Btn)
+	local Txt = Label(Btn, O.name or "Tab", { Size = UDim2.fromOffset(0, 16), Position = UDim2.fromOffset(18, 4), AutomaticSize = Enum.AutomaticSize.X, TextSize = 12, TextColor3 = Theme.Dim })
+	New("UIPadding", { PaddingRight = UDim.new(0, 12) }, Btn)
 	local Panel = New("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Visible = false }, self.Content)
 	Tab.Img, Tab.Text, Tab.Panel = Img, Txt, Panel
 	Tab.Area = New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, Panel)
@@ -687,7 +687,7 @@ function Library:window(O)
 	self.gui = Gui
 	local W = setmetatable({ Tabs = {}, Gui = Gui }, Window)
 	self:update_theme(Theme.Accent)
-	table.insert(self.hooks, function() if W.Selected then W.Selected.Img.ImageColor3 = Theme.Accent end end)
+	table.insert(self.hooks, function() if W.Selected then W.Selected.Img.BackgroundColor3 = Theme.Accent end end)
 
 	local Watermark = New("Frame", { Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Position = UDim2.fromOffset(12, 12), BackgroundColor3 = Theme.Bg, Visible = O.watermark ~= false }, Gui)
 	Stroke(Watermark)
@@ -696,21 +696,21 @@ function Library:window(O)
 	Label(Watermark, O.name or "SKid", { Size = UDim2.fromOffset(0, 24), AutomaticSize = Enum.AutomaticSize.X, Font = Theme.Bold, TextSize = 13 })
 	W.Watermark = Watermark
 
-	local Main = New("Frame", { Size = UDim2.fromOffset(720, 440), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Theme.Bg }, Gui)
+	local Main = New("Frame", { Size = UDim2.fromOffset(O.width or 460, O.height or 340), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundColor3 = Theme.Bg }, Gui)
 	Stroke(Main, Color3.fromRGB(60, 60, 78))
 	W.MainScale = AddScale(Main)
 	UpdateScale(Gui)
 	Gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() UpdateScale(Gui) end)
 	W.Main = Main
 
-	local Head = New("Frame", { Size = UDim2.new(1, 0, 0, 40), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, Main)
+	local Head = New("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundColor3 = WHITE, BorderSizePixel = 0 }, Main)
 	Grad(Head, Color3.fromRGB(28, 28, 38), Color3.fromRGB(17, 17, 24))
 	Dragger(Head, Main, W.MainScale)
 	local Close = New("TextButton", { Size = UDim2.fromOffset(20, 20), AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), BackgroundTransparency = 1, Text = "x", Font = Theme.Font, TextSize = 14, TextColor3 = Theme.Dim, AutoButtonColor = false }, Head)
 	Close.MouseButton1Click:Connect(function() W:set_visible(false) end)
 
 	W.TabBar = New("Frame", { Size = UDim2.new(1, -24, 1, 0), Position = UDim2.fromOffset(12, 0), BackgroundTransparency = 1 }, Head)
-	W.Content = New("Frame", { Size = UDim2.new(1, -24, 1, -52), Position = UDim2.fromOffset(12, 48), BackgroundTransparency = 1 }, Main)
+	W.Content = New("Frame", { Size = UDim2.new(1, -20, 1, -42), Position = UDim2.fromOffset(10, 38), BackgroundTransparency = 1 }, Main)
 
 	return W
 end
